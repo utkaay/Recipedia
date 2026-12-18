@@ -1,14 +1,11 @@
 
-# dependencies
 node_modules/
 
-# Expo
 .expo/
 dist/
 web-build/
 expo-env.d.ts
 
-# Native
 .kotlin/
 *.orig.*
 *.jks
@@ -17,29 +14,28 @@ expo-env.d.ts
 *.key
 *.mobileprovision
 
-# Project Notes
 ProjectContext.docx
+/docs/
 
-# Metro
 .metro-health-check*
 
-# debug
 npm-debug.*
 yarn-debug.*
 yarn-error.*
 
-# macOS
 .DS_Store
 *.pem
 
-# local env files
+.env
+.env.*
 .env*.local
+!.env.example
 
-# typescript
 *.tsbuildinfo
 
 example
 
-# generated native folders
 /ios
 /android
+
+backend/generated/

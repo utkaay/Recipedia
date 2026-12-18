@@ -1,0 +1,2 @@
+ALTER TABLE "Recipe" ADD COLUMN "image" BYTEA;
+ALTER TABLE "User" ADD COLUMN "startersAdded" BOOLEAN NOT NULL DEFAULT false;
