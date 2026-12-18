@@ -1,52 +1,113 @@
-import { createContext, useContext, useEffect, useRef, useState } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 
 import { useSession } from "./SessionContext";
-import { loadRecipes, saveRecipes } from "../storage/recipeStorage";
 
 const RecipeContext = createContext(null);
 
-export function RecipeProvider({ children }) {
-  const { account } = useSession();
-  let initialUserId = null;
-  if (account && account.id !== undefined && account.id !== null) {
-    initialUserId = account.id;
-  }
-  const [collection, setCollection] = useState({
-    userId: undefined,
-    recipes: [],
-    status: "loading",
-    error: null,
+function replaceRecipe(recipes, saved) {
+  return recipes.map(function (item) {
+    if (item.id === saved.id) return saved;
+    return item;
   });
+}
 
+export function RecipeProvider({ children }) {
+  const { account, authorizedRequest } = useSession();
+  const userId = account && account.id;
+  const [collection, setCollection] = useState(null);
   const [isSaving, setIsSaving] = useState(false);
   const [retryCount, setRetryCount] = useState(0);
   const writeInProgress = useRef(false);
-  const activeUserId = useRef(initialUserId);
-  let currentUserId = null;
-  if (account && account.id !== undefined && account.id !== null) {
-    currentUserId = account.id;
-  }
-  const isCurrentCollection = collection.userId === currentUserId;
   let recipes = [];
-  let error = null;
-  if (isCurrentCollection) {
+  let error;
+  let status = "loading";
+  if (collection && collection.userId === userId) {
     recipes = collection.recipes;
     error = collection.error;
-  }
-  let status;
-  if (!currentUserId) {
-    status = "ready";
-  } else if (isCurrentCollection) {
     status = collection.status;
-  } else {
-    status = "loading";
   }
 
-  async function persistCollection(nextRecipes) {
-    const userId = account?.id;
-    if (!userId || status !== "ready") {
+  useEffect(
+    function () {
+      let isCurrentLoad = true;
+      if (!userId) return;
+
+      async function loadRecipes() {
+        try {
+          const records = await authorizedRequest("/recipes");
+          if (isCurrentLoad) {
+            setCollection({ userId, recipes: records, status: "ready" });
+          }
+        } catch (loadError) {
+          if (isCurrentLoad) {
+            setCollection({
+              userId,
+              recipes: [],
+              status: "error",
+              error: loadError.message,
+            });
+          }
+        }
+      }
+
+      loadRecipes();
+      return function () {
+        isCurrentLoad = false;
+      };
+    },
+    [userId, authorizedRequest, retryCount]
+  );
+
+  function retryLoad() {
+    setCollection(null);
+    setRetryCount(function (count) {
+      return count + 1;
+    });
+  }
+
+  const loadRecipe = useCallback(
+    async function (recipeId, signal) {
+      let record;
+      try {
+        record = await authorizedRequest(
+          "/recipes/" + encodeURIComponent(recipeId)
+        );
+      } catch (failure) {
+        if (failure.status !== 404) throw failure;
+      }
+      if (signal.aborted) return;
+      setCollection(function (previous) {
+        if (!previous || previous.userId !== userId) return previous;
+        const recipes = previous.recipes;
+        if (!record) {
+          const remaining = recipes.filter(function (item) {
+            return item.id !== recipeId;
+          });
+          return { ...previous, recipes: remaining };
+        }
+        const exists = recipes.some(function (item) {
+          return item.id === recipeId;
+        });
+        if (!exists) {
+          return { ...previous, recipes: [...recipes, record] };
+        }
+        return { ...previous, recipes: replaceRecipe(recipes, record) };
+      });
+    },
+    [authorizedRequest, userId]
+  );
+
+  async function saveRecipe(method, path, draft) {
+    if (status !== "ready") {
       throw new Error(
-        "Wait until recipes finish loading before making changes.",
+        "Wait until recipes finish loading before making changes."
       );
     }
     if (writeInProgress.current) {
@@ -55,17 +116,25 @@ export function RecipeProvider({ children }) {
     writeInProgress.current = true;
     setIsSaving(true);
     try {
-      await saveRecipes(userId, nextRecipes);
-      if (activeUserId.current === userId) {
-        setCollection({
-          userId,
-          recipes: nextRecipes,
-          status: "ready",
-          error: null,
-        });
-      }
-    } catch {
-      throw new Error("Your changes could not be saved. Please try again.");
+      const saved = await authorizedRequest(path, { method, body: draft });
+      setCollection(function (previous) {
+        if (!previous || previous.userId !== userId) return previous;
+        let nextRecipes;
+        if (method === "POST") {
+          nextRecipes = [...previous.recipes, saved];
+        } else if (method === "PATCH") {
+          nextRecipes = replaceRecipe(previous.recipes, saved);
+        } else {
+          nextRecipes = previous.recipes.filter(function (item) {
+            return item.id !== saved.id;
+          });
+        }
+        return { ...previous, recipes: nextRecipes };
+      });
+      return saved;
+    } catch (failure) {
+      if (failure.status === 404) retryLoad();
+      throw failure;
     } finally {
       writeInProgress.current = false;
       setIsSaving(false);
@@ -73,121 +142,34 @@ export function RecipeProvider({ children }) {
   }
 
   async function addRecipe(draft) {
-    let recipeId = createRecipeId();
-    while (recipes.some((recipe) => recipe.id === recipeId)) {
-      recipeId = createRecipeId();
-    }
-    const recipe = {
-      ...draft,
-      id: recipeId,
-    };
-    await persistCollection([...recipes, recipe]);
-    return recipe;
+    return saveRecipe("POST", "/recipes", draft);
   }
 
   async function updateRecipe(recipeId, draft) {
-    const recipeExists = recipes.some((recipe) => recipe.id === recipeId);
-    if (!recipeExists) {
-      throw new Error("This recipe is no longer available.");
-    }
-    const updatedRecipes = recipes.map((recipe) => {
-      if (recipe.id === recipeId) {
-        return {
-          ...draft,
-          id: recipeId,
-        };
-      }
-      return recipe;
-    });
-    await persistCollection(updatedRecipes);
+    await saveRecipe("PATCH", "/recipes/" + recipeId, draft);
   }
 
   async function deleteRecipe(recipeId) {
-    const recipeExists = recipes.some((recipe) => recipe.id === recipeId);
-    if (!recipeExists) {
-      throw new Error("This recipe is no longer available.");
-    }
-    const remainingRecipes = recipes.filter((recipe) => recipe.id !== recipeId);
-    await persistCollection(remainingRecipes);
+    await saveRecipe("DELETE", "/recipes/" + recipeId);
   }
-
-  function retryLoad() {
-    setCollection((currentCollection) => ({
-      ...currentCollection,
-      status: "loading",
-      error: null,
-    }));
-    setRetryCount((count) => count + 1);
-  }
-
-  useEffect(() => {
-    let isCurrentLoad = true;
-    const userId = currentUserId;
-    activeUserId.current = userId;
-    if (!userId) {
-      Promise.resolve().then(() => {
-        if (isCurrentLoad) {
-          setCollection({
-            userId: null,
-            recipes: [],
-            status: "ready",
-            error: null,
-          });
-        }
-      });
-      return () => {
-        isCurrentLoad = false;
-      };
-    }
-    loadRecipes(userId)
-      .then((restoredRecipes) => {
-        if (!isCurrentLoad) return;
-        setCollection({
-          userId,
-          recipes: restoredRecipes,
-          status: "ready",
-          error: null,
-        });
-      })
-      .catch((loadError) => {
-        if (!isCurrentLoad) return;
-        let message = "Recipes could not be loaded from this device.";
-        if (loadError instanceof Error) {
-          message = loadError.message;
-        }
-        setCollection({
-          userId,
-          recipes: [],
-          status: "error",
-          error: message,
-        });
-      });
-    return () => {
-      isCurrentLoad = false;
-    };
-  }, [currentUserId, retryCount]);
 
   return (
     <RecipeContext.Provider
-      value = {{
+      value={{
         recipes,
         status,
         error,
         isSaving,
         retryLoad,
+        loadRecipe,
         addRecipe,
         updateRecipe,
         deleteRecipe,
-      }} >
+      }}
+    >
       {children}
     </RecipeContext.Provider>
   );
-}
-
-function createRecipeId() {
-  const timePart = Date.now().toString(36);
-  const randomPart = Math.random().toString(36).slice(2, 10);
-  return `recipe-${timePart}-${randomPart}`;
 }
 
 export function useRecipes() {

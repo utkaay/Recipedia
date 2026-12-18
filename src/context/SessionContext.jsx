@@ -1,70 +1,97 @@
-import { createContext, useContext, useRef, useState } from "react";
 import {
-  changeAccountPassword,
-  findAccountByEmail,
-  registerLocalAccount,
-  verifyAccountPassword,
-} from "../storage/accountStorage";
-import { DEMO_CREDENTIALS, demoAccount } from "../data/mockCredentials";
+  createContext,
+  useCallback,
+  useContext,
+  useRef,
+  useState,
+} from "react";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { request } from "../api/request";
 
 const SessionContext = createContext(null);
 
 export function SessionProvider({ children }) {
-  const [account, setAccount] = useState(null);
+  const [passwordReset, setPasswordReset] = useState(null);
+  const [session, setSession] = useState(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const operationInProgress = useRef(false);
+  const token = session && session.token;
 
-  async function login(email, password) {
-    if (operationInProgress.current) return;
+  async function submitAccount(path, body) {
+    if (operationInProgress.current) {
+      throw new Error("Another account action is already in progress.");
+    }
     operationInProgress.current = true;
     setIsSubmitting(true);
     try {
-      const normalizedEmail = email.trim().toLowerCase();
-      const isDemoLogin =
-        normalizedEmail === DEMO_CREDENTIALS.email &&
-        password === DEMO_CREDENTIALS.password;
-      if (isDemoLogin) {
-        setAccount(demoAccount);
-        return;
-      }
-      const localAccount = await findAccountByEmail(normalizedEmail);
-      if (
-        !localAccount ||
-        !(await verifyAccountPassword(localAccount, password))
-      ) {
-        throw new Error("Email or password is incorrect.");
-      }
-      setAccount(localAccount);
+      const result = await request(path, { method: "POST", body });
+      setSession(result);
     } finally {
       operationInProgress.current = false;
       setIsSubmitting(false);
     }
+  }
+
+  async function login(email, password) {
+    await submitAccount("/auth/login", { email, password });
   }
 
   async function register(name, email, password) {
-    if (operationInProgress.current) return;
-    operationInProgress.current = true;
-    setIsSubmitting(true);
-    try {
-      const localAccount = await registerLocalAccount(name, email, password);
-      setAccount(localAccount);
-    } finally {
-      operationInProgress.current = false;
-      setIsSubmitting(false);
-    }
+    await submitAccount("/auth/register", { name, email, password });
   }
+
+  const authorizedRequest = useCallback(
+    async function (path, options) {
+      try {
+        return await request(path, { ...options, token });
+      } catch (error) {
+        if (error.status === 401) {
+          setSession(function (current) {
+            if (!token || !current || current.token !== token) return current;
+            return { expired: true };
+          });
+        }
+        throw error;
+      }
+    },
+    [token]
+  );
 
   async function changePassword(currentPassword, newPassword) {
     if (operationInProgress.current) {
       throw new Error("Another account action is already in progress.");
     }
-    if (!account || account.id === demoAccount.id) {
-      throw new Error("Password changes are unavailable for this account.");
-    }
     operationInProgress.current = true;
     setIsSubmitting(true);
     try {
-      await changeAccountPassword(account, currentPassword, newPassword);
+      await authorizedRequest("/auth/password", {
+        method: "PATCH",
+        body: { currentPassword, newPassword },
+      });
+    } finally {
+      operationInProgress.current = false;
+      setIsSubmitting(false);
+    }
+  }
+
+  async function deleteAccount(currentPassword) {
+    if (operationInProgress.current)
+      throw new Error("Please wait for the other account action.");
+    operationInProgress.current = true;
+    setIsSubmitting(true);
+    try {
+      await authorizedRequest("/auth/me", {
+        method: "DELETE",
+        body: { currentPassword },
+      });
+      try {
+        await AsyncStorage.removeItem(
+          "recipedia.theme.v1." + session.account.id
+        );
+      } catch {
+        console.warn("Could not remove the saved theme.");
+      }
+      setSession({ deleted: true });
     } finally {
       operationInProgress.current = false;
       setIsSubmitting(false);
@@ -72,19 +99,27 @@ export function SessionProvider({ children }) {
   }
 
   function logout() {
-    setAccount(null);
+    setSession(null);
   }
 
   return (
     <SessionContext.Provider
-      value = {{
-        account,
+      value={{
+        passwordReset,
+        setPasswordReset,
+        account: session && session.account,
+        accountDeleted: Boolean(session && session.deleted),
+        sessionExpired: Boolean(session && session.expired),
+        token,
         isSubmitting,
         login,
         register,
+        authorizedRequest,
         changePassword,
+        deleteAccount,
         logout,
-      }} >
+      }}
+    >
       {children}
     </SessionContext.Provider>
   );

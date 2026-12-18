@@ -5,7 +5,9 @@ import { RECIPE_CATEGORIES } from "../data/recipeCategories";
 function listFromLines(value) {
   return value
     .split(/\r?\n/)
-    .map((line) => line.trim())
+    .map(function (line) {
+      return line.trim();
+    })
     .filter(Boolean);
 }
 
@@ -16,6 +18,11 @@ export const recipeFormSchema = z.object({
     .trim()
     .min(1, "Choose a category.")
     .pipe(z.enum(RECIPE_CATEGORIES, { error: "Choose a valid category." })),
+  imageBase64: z
+    .string()
+    .max(160 * 1024)
+    .nullable()
+    .optional(),
   preparationTime: z
     .string()
     .trim()
@@ -28,13 +35,17 @@ export const recipeFormSchema = z.object({
     .trim()
     .min(1, "Enter at least one ingredient.")
     .transform(listFromLines)
-    .refine((items) => items.length > 0, "Enter at least one ingredient."),
+    .refine(function (items) {
+      return items.length > 0;
+    }, "Enter at least one ingredient."),
   instructions: z
     .string()
     .trim()
     .min(1, "Enter at least one instruction.")
     .transform(listFromLines)
-    .refine((items) => items.length > 0, "Enter at least one instruction."),
+    .refine(function (items) {
+      return items.length > 0;
+    }, "Enter at least one instruction."),
 });
 
 export const recipeListSchema = z
@@ -43,12 +54,15 @@ export const recipeListSchema = z
       id: z.string().min(1),
       name: z.string().trim().min(1),
       category: z.enum(RECIPE_CATEGORIES),
+      imageBase64: z.string().nullable().optional(),
       preparationTime: z.number().int().positive(),
       ingredients: z.array(z.string().trim().min(1)).min(1),
       instructions: z.array(z.string().trim().min(1)).min(1),
-    }),
+    })
   )
-  .refine(
-    (recipes) =>
-      new Set(recipes.map((recipe) => recipe.id)).size === recipes.length,
-  );
+  .refine(function (recipes) {
+    const ids = recipes.map(function (recipe) {
+      return recipe.id;
+    });
+    return new Set(ids).size === recipes.length;
+  });
