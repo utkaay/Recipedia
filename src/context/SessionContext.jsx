@@ -57,16 +57,20 @@ export function SessionProvider({ children }) {
     [token]
   );
 
-  async function changePassword(currentPassword, newPassword) {
+  async function changePassword(resetToken, newPassword) {
     if (operationInProgress.current) {
       throw new Error("Another account action is already in progress.");
     }
     operationInProgress.current = true;
     setIsSubmitting(true);
     try {
-      await authorizedRequest("/auth/password", {
+      const updated = await authorizedRequest("/auth/password", {
         method: "PATCH",
-        body: { currentPassword, newPassword },
+        body: { resetToken, newPassword },
+      });
+      setSession(function (current) {
+        if (!current || current.token !== token) return current;
+        return updated;
       });
     } finally {
       operationInProgress.current = false;

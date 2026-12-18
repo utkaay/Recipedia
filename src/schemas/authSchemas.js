@@ -27,22 +27,6 @@ export const registerSchema = z
     }
   );
 
-export const changePasswordSchema = z
-  .object({
-    currentPassword: z.string().min(1, "Enter your current password."),
-    newPassword: z.string().min(8, "Use at least 8 characters."),
-    confirmPassword: z.string().min(1, "Confirm your new password."),
-  })
-  .refine(
-    function (values) {
-      return values.newPassword === values.confirmPassword;
-    },
-    {
-      message: "Passwords do not match.",
-      path: ["confirmPassword"],
-    }
-  );
-
 export const verificationCodeSchema = z
   .string()
   .regex(/^[0-9]{6}$/, "Enter the six-digit code.");

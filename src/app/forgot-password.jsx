@@ -8,6 +8,7 @@ import { AppTextInput } from "../components/AppTextInput";
 import { RecoveryPage } from "../components/RecoveryPage";
 import { useSession } from "../context/SessionContext";
 import { emailSchema, verificationCodeSchema } from "../schemas/authSchemas";
+import { maskEmail } from "../utils/maskEmail";
 
 export function ForgotPasswordScreen() {
   const router = useRouter();
@@ -128,7 +129,7 @@ export function ForgotPasswordScreen() {
       title="Check your email"
       description={
         "If " +
-        email +
+        maskEmail(email) +
         " is registered, a code will arrive shortly. It expires in 10 minutes."
       }
       busy={busy}

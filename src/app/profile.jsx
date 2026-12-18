@@ -7,16 +7,15 @@ import { AppScreen } from "../components/AppScreen";
 import { AppTextInput } from "../components/AppTextInput";
 import { AppTopBar } from "../components/AppTopBar";
 import { BottomNavigation } from "../components/BottomNavigation";
+import { ChangePassword } from "../components/ChangePassword";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { useSession } from "../context/SessionContext";
-import { changePasswordSchema } from "../schemas/authSchemas";
 import { useTheme } from "../theme/ThemeContext";
 import { corners, spacing } from "../theme/tokens";
 
 export function ProfileScreen() {
   const router = useRouter();
-  const { account, changePassword, deleteAccount, isSubmitting, logout } =
-    useSession();
+  const { account, deleteAccount, isSubmitting, logout } = useSession();
   const {
     selectedPalette,
     palettes,
@@ -26,14 +25,6 @@ export function ProfileScreen() {
   } = useTheme();
   const styles = createStyles(colors);
 
-  const [passwords, setPasswords] = useState({
-    currentPassword: "",
-    newPassword: "",
-    confirmPassword: "",
-  });
-  const [fieldErrors, setFieldErrors] = useState({});
-  const [passwordError, setPasswordError] = useState("");
-  const [passwordSuccess, setPasswordSuccess] = useState("");
   const [themeError, setThemeError] = useState("");
   const [isSavingTheme, setIsSavingTheme] = useState(false);
   const [showLogoutConfirmation, setShowLogoutConfirmation] = useState(false);
@@ -45,62 +36,6 @@ export function ProfileScreen() {
   const accountName = (account && account.name) || "Cook";
   const accountEmail = (account && account.email) || "";
   const avatarName = (account && account.name) || "R";
-
-  function updatePassword(field, value) {
-    setPasswords(function (current) {
-      return { ...current, [field]: value };
-    });
-
-    if (fieldErrors[field]) {
-      setFieldErrors(function (current) {
-        return { ...current, [field]: undefined };
-      });
-    }
-
-    if (passwordError) setPasswordError("");
-    if (passwordSuccess) setPasswordSuccess("");
-  }
-
-  async function saveNewPassword() {
-    if (isSubmitting) return;
-
-    setPasswordError("");
-    setPasswordSuccess("");
-
-    const result = changePasswordSchema.safeParse(passwords);
-    if (!result.success) {
-      const nextErrors = {};
-      for (const issue of result.error.issues) {
-        const field = issue.path[0];
-        if (field && !nextErrors[field]) {
-          nextErrors[field] = issue.message;
-        }
-      }
-      setFieldErrors(nextErrors);
-      return;
-    }
-
-    setFieldErrors({});
-
-    try {
-      await changePassword(
-        result.data.currentPassword,
-        result.data.newPassword
-      );
-      setPasswords({
-        currentPassword: "",
-        newPassword: "",
-        confirmPassword: "",
-      });
-      setPasswordSuccess("Your password was changed.");
-    } catch (error) {
-      let message = "Your password could not be changed. Try again.";
-      if (error instanceof Error) {
-        message = error.message;
-      }
-      setPasswordError(message);
-    }
-  }
 
   function cancelDeletion() {
     if (isSubmitting) return;
@@ -232,64 +167,7 @@ export function ProfileScreen() {
 
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Change Password</Text>
-
-          <Text style={styles.sectionDescription}>
-            Update your password for all devices.
-          </Text>
-
-          <AppTextInput
-            label="Current password"
-            value={passwords.currentPassword}
-            onChangeText={updatePassword.bind(null, "currentPassword")}
-            error={fieldErrors.currentPassword}
-            secureTextEntry
-            autoCapitalize="none"
-            autoCorrect={false}
-            autoComplete="current-password"
-          />
-
-          <AppTextInput
-            label="New password"
-            value={passwords.newPassword}
-            onChangeText={updatePassword.bind(null, "newPassword")}
-            error={fieldErrors.newPassword}
-            placeholder="At least 8 characters"
-            secureTextEntry
-            autoCapitalize="none"
-            autoCorrect={false}
-            autoComplete="new-password"
-          />
-
-          <AppTextInput
-            label="Confirm new password"
-            value={passwords.confirmPassword}
-            onChangeText={updatePassword.bind(null, "confirmPassword")}
-            error={fieldErrors.confirmPassword}
-            secureTextEntry
-            autoCapitalize="none"
-            autoCorrect={false}
-            autoComplete="new-password"
-            returnKeyType="done"
-            onSubmitEditing={saveNewPassword}
-          />
-
-          {Boolean(passwordError) && (
-            <Text accessibilityRole="alert" style={styles.error}>
-              {passwordError}
-            </Text>
-          )}
-
-          {Boolean(passwordSuccess) && (
-            <Text accessibilityRole="status" style={styles.success}>
-              {passwordSuccess}
-            </Text>
-          )}
-
-          <AppButton
-            label="Save New Password"
-            onPress={saveNewPassword}
-            loading={isSubmitting && !showDeletion}
-          />
+          <ChangePassword email={accountEmail} />
         </View>
 
         <View style={styles.logoutSection}>
@@ -507,13 +385,6 @@ function createStyles(colors) {
 
     error: {
       color: colors.error,
-      fontSize: 14,
-      lineHeight: 20,
-      marginBottom: spacing.sm,
-    },
-
-    success: {
-      color: colors.greenDark,
       fontSize: 14,
       lineHeight: 20,
       marginBottom: spacing.sm,
