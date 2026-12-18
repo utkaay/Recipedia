@@ -19,12 +19,17 @@ export function RecipesScreen() {
   const styles = createStyles(colors);
   const router = useRouter();
   const { recipes, status, error, retryLoad } = useRecipes();
+
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("All");
+
   const filteredRecipes = useMemo(
-    () => getVisibleRecipes(recipes, search, category),
-    [recipes, search, category],
+    function () {
+      return getVisibleRecipes(recipes, search, category);
+    },
+    [recipes, search, category]
   );
+
   const hasFilters = search.trim().length > 0 || category !== "All";
 
   function clearFilters() {
@@ -36,123 +41,131 @@ export function RecipesScreen() {
     router.push("/recipes/add");
   }
 
-  function openRecipe(recipeId) {
+  function openRecipe(id) {
     router.push({
-      pathname: "/recipes/[recipeId]",
-      params: { recipeId },
+      pathname: "/recipes/details",
+      params: { id },
     });
   }
 
-  function getCollectionContent() {
+  function renderContent() {
     if (status === "loading") {
-      return <FeedbackState title = "Loading your recipes" loading />;
+      return <FeedbackState title="Loading your recipes" loading />;
     }
+
     if (status === "error") {
-      let errorMessage = error;
-      if (errorMessage === undefined || errorMessage === null) {
-        errorMessage = "Check your device storage and try again.";
-      }
       return (
         <FeedbackState
-          title = "Recipes could not be loaded"
-          message = {errorMessage}
-          actionLabel = "Retry"
-          onAction = {retryLoad} />
+          title="Recipes could not be loaded"
+          message={error || "Check your device storage and try again."}
+          actionLabel="Retry"
+          onAction={retryLoad}
+        />
       );
     }
+
     if (recipes.length === 0) {
       return (
-        <View style = {styles.emptyState} >
-          <Text style = {styles.emptyTitle} >Your collection is empty</Text>
-          <Text style = {styles.emptyMessage} >
+        <View style={styles.emptyState}>
+          <Text style={styles.emptyTitle}>Your collection is empty</Text>
+          <Text style={styles.emptyMessage}>
             Add a recipe to start building your collection.
           </Text>
-          <AppButton label = "Add Recipe" onPress = {openAddRecipe} />
+          <AppButton label="Add Recipe" onPress={openAddRecipe} />
         </View>
       );
     }
+
     if (filteredRecipes.length === 0) {
       return (
-        <View style = {styles.emptyState} >
-          <Text style = {styles.emptyTitle} >No recipes found</Text>
-          <Text style = {styles.emptyMessage} >
+        <View style={styles.emptyState}>
+          <Text style={styles.emptyTitle}>No recipes found</Text>
+          <Text style={styles.emptyMessage}>
             Try another search or clear your filters.
           </Text>
           <AppButton
-            label = "Clear filters"
-            onPress = {clearFilters}
-            variant = "outline" />
+            label="Clear filters"
+            onPress={clearFilters}
+            variant="outline"
+          />
           <AppButton
-            label = "Add Recipe"
-            onPress = {openAddRecipe}
-            variant = "text" />
+            label="Add Recipe"
+            onPress={openAddRecipe}
+            variant="text"
+          />
         </View>
       );
     }
-    return (
-      <View style = {styles.list} >
-        {filteredRecipes.map((recipe) => (
-          <RecipeCard
-            key = {recipe.id}
-            recipe = {recipe}
-            onPress = {() => openRecipe(recipe.id)} />
-        ))}
-      </View>
-    );
-  }
 
-  let clearFiltersButton;
-  if (hasFilters) {
-    clearFiltersButton = (
-      <AppButton
-        label = "Clear filters"
-        onPress = {clearFilters}
-        variant = "text"
-        style = {styles.clearButton} />
+    return (
+      <View style={styles.list}>
+        {filteredRecipes.map(function (recipe) {
+          return (
+            <RecipeCard
+              key={recipe.id}
+              recipe={recipe}
+              onPress={openRecipe.bind(null, recipe.id)}
+            />
+          );
+        })}
+      </View>
     );
   }
 
   return (
     <>
-      <AppScreen bottomSpace >
-        <AppTopBar  />
-        <View style = {styles.titleRow} >
-          <Text style = {styles.heading} >Recipes</Text>
-          <Text style = {styles.count} >{recipes.length}</Text>
+      <AppScreen bottomSpace>
+        <AppTopBar />
+
+        <View style={styles.titleRow}>
+          <Text style={styles.heading}>Recipes</Text>
+          <Text style={styles.count}>{recipes.length}</Text>
         </View>
+
         <AppTextInput
-          label = "Search recipes"
-          accessibilityLabel = "Search recipes by name"
-          placeholder = "Search recipes..."
-          value = {search}
-          onChangeText = {setSearch}
-          returnKeyType = "search"
-          style = {styles.searchInput} />
+          label="Search recipes"
+          accessibilityLabel="Search recipes by name"
+          placeholder="Search recipes..."
+          value={search}
+          onChangeText={setSearch}
+          returnKeyType="search"
+          style={styles.searchInput}
+        />
+
         <CategorySelector
-          selected = {category}
-          onSelect = {setCategory}
-          includeAll />
-        {clearFiltersButton}
-        {getCollectionContent()}
+          selected={category}
+          onSelect={setCategory}
+          includeAll
+        />
+
+        {hasFilters && (
+          <AppButton
+            label="Clear filters"
+            onPress={clearFilters}
+            variant="text"
+            style={styles.clearButton}
+          />
+        )}
+
+        {renderContent()}
       </AppScreen>
-      <BottomNavigation  />
+      <BottomNavigation />
     </>
   );
 }
 
 function getVisibleRecipes(recipes, search, category) {
   const searchText = search.trim().toLocaleLowerCase();
-  return recipes.filter((recipe) => {
+
+  return recipes.filter(function (recipe) {
     const matchesName = recipe.name.toLocaleLowerCase().includes(searchText);
     const matchesCategory = category === "All" || recipe.category === category;
     return matchesName && matchesCategory;
   });
 }
 
-export default RecipesScreen;
-
-const createStyles = (colors) =>
-  StyleSheet.create({
+function createStyles(colors) {
+  return StyleSheet.create({
     titleRow: {
       flexDirection: "row",
       alignItems: "center",
@@ -210,3 +223,6 @@ const createStyles = (colors) =>
       marginBottom: spacing.sm,
     },
   });
+}
+
+export default RecipesScreen;

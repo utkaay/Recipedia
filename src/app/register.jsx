@@ -22,36 +22,12 @@ export function RegisterScreen() {
   const [errors, setErrors] = useState({});
   const [formError, setFormError] = useState("");
 
-  function updateName(value) {
-    setName(value);
-    setErrors((currentErrors) => ({
-      ...currentErrors,
-      name: undefined,
-    }));
-  }
-
-  function updateEmail(value) {
-    setEmail(value);
-    setErrors((currentErrors) => ({
-      ...currentErrors,
-      email: undefined,
-    }));
-  }
-
-  function updatePassword(value) {
-    setPassword(value);
-    setErrors((currentErrors) => ({
-      ...currentErrors,
-      password: undefined,
-    }));
-  }
-
-  function updateConfirmPassword(value) {
-    setConfirmPassword(value);
-    setErrors((currentErrors) => ({
-      ...currentErrors,
-      confirmPassword: undefined,
-    }));
+  function updateField(field, setter, value) {
+    setter(value);
+    if (!errors[field]) return;
+    setErrors(function (current) {
+      return { ...current, [field]: undefined };
+    });
   }
 
   async function handleRegister() {
@@ -85,99 +61,101 @@ export function RegisterScreen() {
     }
   }
 
-  let formErrorMessage;
-  if (formError) {
-    formErrorMessage = (
-      <Text accessibilityRole = "alert" style = {styles.error} >
-        {formError}
-      </Text>
-    );
-  }
-
   return (
-    <AppScreen centered >
-      <View style = {styles.content} >
+    <AppScreen centered>
+      <View style={styles.content}>
         <PageHeader>
-          <Text style = {styles.brand} >Recipedia</Text>
-          <View style = {styles.brandAccent} />
+          <Text style={styles.brand}>Recipedia</Text>
+          <View style={styles.brandAccent} />
         </PageHeader>
-        <Text style = {styles.heading} >Create an account</Text>
-        <Text style = {styles.subtitle} >Start your own recipe collection.</Text>
+        <Text style={styles.heading}>Create an account</Text>
+        <Text style={styles.subtitle}>Start your own recipe collection.</Text>
 
         <AppTextInput
-          label = "Name"
-          value = {name}
-          onChangeText = {updateName}
-          error = {errors.name}
-          placeholder = "Your name"
-          autoComplete = "name"
-          returnKeyType = "next"
-          maxLength = {80} />
+          label="Name"
+          value={name}
+          onChangeText={updateField.bind(null, "name", setName)}
+          error={errors.name}
+          placeholder="Your name"
+          autoComplete="name"
+          returnKeyType="next"
+          maxLength={80}
+        />
         <AppTextInput
-          label = "Email"
-          value = {email}
-          onChangeText = {updateEmail}
-          error = {errors.email}
-          placeholder = "you@example.com"
-          keyboardType = "email-address"
-          autoCapitalize = "none"
-          autoCorrect = {false}
-          autoComplete = "email"
-          returnKeyType = "next" />
+          label="Email"
+          value={email}
+          onChangeText={updateField.bind(null, "email", setEmail)}
+          error={errors.email}
+          placeholder="you@example.com"
+          keyboardType="email-address"
+          autoCapitalize="none"
+          autoCorrect={false}
+          autoComplete="email"
+          returnKeyType="next"
+        />
         <AppTextInput
-          label = "Password"
-          value = {password}
-          onChangeText = {updatePassword}
-          error = {errors.password}
-          placeholder = "At least 8 characters"
+          label="Password"
+          value={password}
+          onChangeText={updateField.bind(null, "password", setPassword)}
+          error={errors.password}
+          placeholder="At least 8 characters"
           secureTextEntry
-          autoCapitalize = "none"
-          autoCorrect = {false}
-          autoComplete = "new-password"
-          returnKeyType = "next" />
+          autoCapitalize="none"
+          autoCorrect={false}
+          autoComplete="new-password"
+          returnKeyType="next"
+        />
         <AppTextInput
-          label = "Confirm Password"
-          value = {confirmPassword}
-          onChangeText = {updateConfirmPassword}
-          error = {errors.confirmPassword}
-          placeholder = "Enter your password again"
+          label="Confirm Password"
+          value={confirmPassword}
+          onChangeText={updateField.bind(
+            null,
+            "confirmPassword",
+            setConfirmPassword
+          )}
+          error={errors.confirmPassword}
+          placeholder="Enter your password again"
           secureTextEntry
-          autoCapitalize = "none"
-          autoCorrect = {false}
-          autoComplete = "new-password"
-          returnKeyType = "done"
-          onSubmitEditing = {handleRegister} />
-        <Text style = {styles.deviceNote} >
-          Your account and recipes are saved on this device. They will not sync
-          between devices until cloud accounts are added.
+          autoCapitalize="none"
+          autoCorrect={false}
+          autoComplete="new-password"
+          returnKeyType="done"
+          onSubmitEditing={handleRegister}
+        />
+        <Text style={styles.deviceNote}>
+          Your recipes are private. Sign in to access them from another device.
         </Text>
-        {formErrorMessage}
+        {Boolean(formError) && (
+          <Text accessibilityRole="alert" style={styles.error}>
+            {formError}
+          </Text>
+        )}
         <AppButton
-          label = "Create Account"
-          onPress = {handleRegister}
-          loading = {isSubmitting}
-          style = {styles.button} />
+          label="Create Account"
+          onPress={handleRegister}
+          loading={isSubmitting}
+          style={styles.button}
+        />
 
-        <View style = {styles.loginRow} >
-          <Text style = {styles.bodyText} >Already have an account? </Text>
-          <Link href = "/login" style = {styles.link} >
+        <View style={styles.loginRow}>
+          <Text style={styles.bodyText}>Already have an account? </Text>
+          <Link href="/login" style={styles.link}>
             Log in
           </Link>
         </View>
         <Image
-          accessibilityLabel = "Tomatoes on the vine with fresh herbs"
-          source = {require("../../assets/images/tomatoes-herbs.png")}
-          resizeMode = "contain"
-          style = {styles.illustration} />
+          accessibilityLabel="Tomatoes on the vine with fresh herbs"
+          source={require("../../assets/images/tomatoes-herbs.png")}
+          resizeMode="contain"
+          style={styles.illustration}
+        />
       </View>
     </AppScreen>
   );
 }
 
-export default RegisterScreen;
-
-const createStyles = (colors) =>
-  StyleSheet.create({
+function createStyles(colors) {
+  return StyleSheet.create({
     content: {
       width: "100%",
       maxWidth: 500,
@@ -257,3 +235,6 @@ const createStyles = (colors) =>
       marginTop: spacing.sm,
     },
   });
+}
+
+export default RegisterScreen;

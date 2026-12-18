@@ -1,4 +1,5 @@
 import { Stack } from "expo-router";
+import { KeyboardProvider } from "../components/KeyboardLayout";
 
 import { RecipeProvider } from "../context/RecipeContext";
 import { SessionProvider, useSession } from "../context/SessionContext";
@@ -10,37 +11,43 @@ function RootNavigator() {
 
   return (
     <Stack
-      screenOptions = {{
+      screenOptions={{
         headerShown: false,
         contentStyle: { backgroundColor: colors.background },
         animation: "none",
-      }} >
-      <Stack.Protected guard = {!account} redirectTo = "/home" >
-        <Stack.Screen name = "index" />
-        <Stack.Screen name = "login" />
-        <Stack.Screen name = "register" />
+      }}
+    >
+      <Stack.Protected guard={!account} redirectTo="/home">
+        <Stack.Screen name="index" />
+        <Stack.Screen name="login" />
+        <Stack.Screen name="forgot-password" />
+        <Stack.Screen name="new-password" />
+        <Stack.Screen name="register" />
       </Stack.Protected>
 
-      <Stack.Protected guard = {Boolean(account)} redirectTo = "/login" >
-        <Stack.Screen name = "home" />
-        <Stack.Screen name = "recipes" />
-        <Stack.Screen name = "profile" />
-        <Stack.Screen name = "recipes/add" />
-        <Stack.Screen name = "recipes/[recipeId]" />
-        <Stack.Screen name = "recipes/[recipeId]/edit" />
+      <Stack.Protected guard={Boolean(account)} redirectTo="/login">
+        <Stack.Screen name="home" />
+        <Stack.Screen name="recipes" />
+        <Stack.Screen name="profile" />
+        <Stack.Screen name="recipes/add" />
+        <Stack.Screen name="recipes/details" />
       </Stack.Protected>
     </Stack>
   );
 }
 
-export default function RootLayout() {
+function RootLayout() {
   return (
-    <SessionProvider>
-      <ThemeProvider>
-        <RecipeProvider>
-          <RootNavigator  />
-        </RecipeProvider>
-      </ThemeProvider>
-    </SessionProvider>
+    <KeyboardProvider>
+      <SessionProvider>
+        <ThemeProvider>
+          <RecipeProvider>
+            <RootNavigator />
+          </RecipeProvider>
+        </ThemeProvider>
+      </SessionProvider>
+    </KeyboardProvider>
   );
 }
+
+export default RootLayout;

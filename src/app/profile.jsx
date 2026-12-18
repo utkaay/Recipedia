@@ -9,14 +9,14 @@ import { AppTopBar } from "../components/AppTopBar";
 import { BottomNavigation } from "../components/BottomNavigation";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { useSession } from "../context/SessionContext";
-import { demoAccount } from "../data/mockCredentials";
 import { changePasswordSchema } from "../schemas/authSchemas";
 import { useTheme } from "../theme/ThemeContext";
 import { corners, spacing } from "../theme/tokens";
 
 export function ProfileScreen() {
   const router = useRouter();
-  const { account, changePassword, isSubmitting, logout } = useSession();
+  const { account, changePassword, deleteAccount, isSubmitting, logout } =
+    useSession();
   const {
     selectedPalette,
     palettes,
@@ -25,6 +25,7 @@ export function ProfileScreen() {
     isReady: isThemeReady,
   } = useTheme();
   const styles = createStyles(colors);
+
   const [passwords, setPasswords] = useState({
     currentPassword: "",
     newPassword: "",
@@ -33,59 +34,58 @@ export function ProfileScreen() {
   const [fieldErrors, setFieldErrors] = useState({});
   const [passwordError, setPasswordError] = useState("");
   const [passwordSuccess, setPasswordSuccess] = useState("");
-
   const [themeError, setThemeError] = useState("");
   const [isSavingTheme, setIsSavingTheme] = useState(false);
   const [showLogoutConfirmation, setShowLogoutConfirmation] = useState(false);
-  const isDemoAccount = account?.id === demoAccount.id;
-  let accountName = "Cook";
-  let accountEmail = "";
-  if (account && account.name !== undefined && account.name !== null) {
-    accountName = account.name;
-  }
-  if (account && account.email !== undefined && account.email !== null) {
-    accountEmail = account.email;
-  }
-  let avatarName = accountName;
-  if (account && account.name !== undefined && account.name !== null) {
-    avatarName = account.name;
-  } else {
-    avatarName = "R";
-  }
+
+  const [showDeletion, setShowDeletion] = useState(false);
+  const [deletionPassword, setDeletionPassword] = useState("");
+  const [deletionError, setDeletionError] = useState("");
+
+  const accountName = (account && account.name) || "Cook";
+  const accountEmail = (account && account.email) || "";
+  const avatarName = (account && account.name) || "R";
 
   function updatePassword(field, value) {
-    setPasswords((currentPasswords) => ({
-      ...currentPasswords,
-      [field]: value,
-    }));
-    setFieldErrors((currentErrors) => ({
-      ...currentErrors,
-      [field]: undefined,
-    }));
-    setPasswordError("");
-    setPasswordSuccess("");
+    setPasswords(function (current) {
+      return { ...current, [field]: value };
+    });
+
+    if (fieldErrors[field]) {
+      setFieldErrors(function (current) {
+        return { ...current, [field]: undefined };
+      });
+    }
+
+    if (passwordError) setPasswordError("");
+    if (passwordSuccess) setPasswordSuccess("");
   }
 
   async function saveNewPassword() {
-    if (isSubmitting || isDemoAccount) return;
+    if (isSubmitting) return;
+
     setPasswordError("");
     setPasswordSuccess("");
+
     const result = changePasswordSchema.safeParse(passwords);
     if (!result.success) {
       const nextErrors = {};
       for (const issue of result.error.issues) {
         const field = issue.path[0];
-        if (field && !nextErrors[field]) nextErrors[field] = issue.message;
+        if (field && !nextErrors[field]) {
+          nextErrors[field] = issue.message;
+        }
       }
       setFieldErrors(nextErrors);
       return;
     }
 
     setFieldErrors({});
+
     try {
       await changePassword(
         result.data.currentPassword,
-        result.data.newPassword,
+        result.data.newPassword
       );
       setPasswords({
         currentPassword: "",
@@ -102,10 +102,36 @@ export function ProfileScreen() {
     }
   }
 
+  function cancelDeletion() {
+    if (isSubmitting) return;
+    setDeletionError("");
+    setDeletionPassword("");
+    setShowDeletion(false);
+  }
+
+  async function confirmDeletion() {
+    if (isSubmitting) return;
+    if (!deletionPassword) {
+      setDeletionError("Enter your current password.");
+      return;
+    }
+    setDeletionError("");
+    try {
+      await deleteAccount(deletionPassword);
+      router.replace("/login");
+    } catch (error) {
+      setDeletionError(
+        error.message || "Could not delete the account. Please try again."
+      );
+    }
+  }
+
   async function choosePalette(paletteId) {
     if (!isThemeReady || isSavingTheme || paletteId === selectedPalette) return;
+
     setThemeError("");
     setIsSavingTheme(true);
+
     try {
       await selectPalette(paletteId);
     } catch (error) {
@@ -125,196 +151,212 @@ export function ProfileScreen() {
     router.replace("/login");
   }
 
-  let themeErrorMessage;
-  if (themeError) {
-    themeErrorMessage = (
-      <Text accessibilityRole = "alert" style = {styles.error} >
-        {themeError}
-      </Text>
-    );
-  }
-
-  let passwordErrorMessage;
-  if (passwordError) {
-    passwordErrorMessage = (
-      <Text accessibilityRole = "alert" style = {styles.error} >
-        {passwordError}
-      </Text>
-    );
-  }
-
-  let passwordSuccessMessage;
-  if (passwordSuccess) {
-    passwordSuccessMessage = (
-      <Text accessibilityRole = "status" style = {styles.success} >
-        {passwordSuccess}
-      </Text>
-    );
-  }
-
-  let passwordSection;
-  if (isDemoAccount) {
-    passwordSection = (
-      <Text style = {styles.sectionDescription} >
-        Password changes are unavailable for the sample account.
-      </Text>
-    );
-  } else {
-    passwordSection = (
-      <>
-        <Text style = {styles.sectionDescription} >
-          Update the password saved for this account on this device.
-        </Text>
-        <AppTextInput
-          label = "Current password"
-          value = {passwords.currentPassword}
-          onChangeText = {(value) =>
-            updatePassword("currentPassword", value)
-          }
-          error = {fieldErrors.currentPassword}
-          secureTextEntry
-          autoCapitalize = "none"
-          autoCorrect = {false}
-          autoComplete = "current-password" />
-        <AppTextInput
-          label = "New password"
-          value = {passwords.newPassword}
-          onChangeText = {(value) => updatePassword("newPassword", value)}
-          error = {fieldErrors.newPassword}
-          placeholder = "At least 8 characters"
-          secureTextEntry
-          autoCapitalize = "none"
-          autoCorrect = {false}
-          autoComplete = "new-password" />
-        <AppTextInput
-          label = "Confirm new password"
-          value = {passwords.confirmPassword}
-          onChangeText = {(value) =>
-            updatePassword("confirmPassword", value)
-          }
-          error = {fieldErrors.confirmPassword}
-          secureTextEntry
-          autoCapitalize = "none"
-          autoCorrect = {false}
-          autoComplete = "new-password"
-          returnKeyType = "done"
-          onSubmitEditing = {saveNewPassword} />
-        {passwordErrorMessage}
-        {passwordSuccessMessage}
-        <AppButton
-          label = "Save New Password"
-          onPress = {saveNewPassword}
-          loading = {isSubmitting} />
-      </>
-    );
-  }
+  const isThemeDisabled = !isThemeReady || isSavingTheme;
 
   return (
     <>
-      <AppScreen bottomSpace >
-        <AppTopBar  />
-        <Text style = {styles.heading} >Profile</Text>
+      <AppScreen bottomSpace>
+        <AppTopBar />
+        <Text style={styles.heading}>Profile</Text>
 
-        <View style = {styles.accountCard} >
-          <View style = {styles.avatar} >
-            <Text style = {styles.avatarText} >
+        <View style={styles.accountCard}>
+          <View style={styles.avatar}>
+            <Text style={styles.avatarText}>
               {avatarName.charAt(0).toUpperCase()}
             </Text>
           </View>
-          <View style = {styles.accountDetails} >
-            <Text style = {styles.accountName} >{accountName}</Text>
-            <Text style = {styles.accountEmail} >{accountEmail}</Text>
+          <View style={styles.accountDetails}>
+            <Text style={styles.accountName}>{accountName}</Text>
+            <Text style={styles.accountEmail}>{accountEmail}</Text>
           </View>
         </View>
 
-        <View style = {styles.section} >
-          <Text style = {styles.sectionTitle} >Theme</Text>
-          <Text style = {styles.sectionDescription} >
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Theme</Text>
+          <Text style={styles.sectionDescription}>
             Choose the color palette for your recipe notebook.
           </Text>
-          {Object.entries(palettes).map(([paletteId, palette]) => {
+
+          {Object.entries(palettes).map(function ([paletteId, palette]) {
             const selected = paletteId === selectedPalette;
             let paletteName = paletteId;
             if (paletteId === "herb") {
               paletteName = "green";
             }
-            let selectedIndicator;
-            if (selected) {
-              selectedIndicator = <View style = {styles.radioInner} />;
-            }
+
             return (
               <Pressable
-                key = {paletteId}
-                accessibilityRole = "radio"
-                accessibilityState = {{
+                key={paletteId}
+                accessibilityRole="radio"
+                accessibilityState={{
                   checked: selected,
-                  disabled: !isThemeReady || isSavingTheme,
+                  disabled: isThemeDisabled,
                 }}
-                disabled = {!isThemeReady || isSavingTheme}
-                onPress = {() => choosePalette(paletteId)}
-                style = {[
+                disabled={isThemeDisabled}
+                onPress={choosePalette.bind(null, paletteId)}
+                style={[
                   styles.paletteOption,
                   selected && styles.selectedPalette,
-                ]} >
+                ]}
+              >
                 <View
-                  style = {[
+                  style={[
                     styles.paletteSwatch,
                     { backgroundColor: palette.colors.green },
-                  ]} />
-                <View style = {styles.paletteCopy} >
-                  <Text style = {styles.paletteName} >{palette.name}</Text>
-                  <Text style = {styles.paletteSubtitle} >
-                    Cream, {paletteName}, and
-                    warm accents
+                  ]}
+                />
+                <View style={styles.paletteCopy}>
+                  <Text style={styles.paletteName}>{palette.name}</Text>
+                  <Text style={styles.paletteSubtitle}>
+                    Cream, {paletteName}, and warm accents
                   </Text>
                 </View>
                 <View
-                  style = {[
+                  style={[
                     styles.radioOuter,
                     selected && styles.radioOuterSelected,
-                  ]} >
-                  {selectedIndicator}
+                  ]}
+                >
+                  {Boolean(selected) && <View style={styles.radioInner} />}
                 </View>
               </Pressable>
             );
           })}
-          {themeErrorMessage}
+
+          {Boolean(themeError) && (
+            <Text accessibilityRole="alert" style={styles.error}>
+              {themeError}
+            </Text>
+          )}
         </View>
 
-        <View style = {styles.section} >
-          <Text style = {styles.sectionTitle} >Change Password</Text>
-          {passwordSection}
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Change Password</Text>
+
+          <Text style={styles.sectionDescription}>
+            Update your password for all devices.
+          </Text>
+
+          <AppTextInput
+            label="Current password"
+            value={passwords.currentPassword}
+            onChangeText={updatePassword.bind(null, "currentPassword")}
+            error={fieldErrors.currentPassword}
+            secureTextEntry
+            autoCapitalize="none"
+            autoCorrect={false}
+            autoComplete="current-password"
+          />
+
+          <AppTextInput
+            label="New password"
+            value={passwords.newPassword}
+            onChangeText={updatePassword.bind(null, "newPassword")}
+            error={fieldErrors.newPassword}
+            placeholder="At least 8 characters"
+            secureTextEntry
+            autoCapitalize="none"
+            autoCorrect={false}
+            autoComplete="new-password"
+          />
+
+          <AppTextInput
+            label="Confirm new password"
+            value={passwords.confirmPassword}
+            onChangeText={updatePassword.bind(null, "confirmPassword")}
+            error={fieldErrors.confirmPassword}
+            secureTextEntry
+            autoCapitalize="none"
+            autoCorrect={false}
+            autoComplete="new-password"
+            returnKeyType="done"
+            onSubmitEditing={saveNewPassword}
+          />
+
+          {Boolean(passwordError) && (
+            <Text accessibilityRole="alert" style={styles.error}>
+              {passwordError}
+            </Text>
+          )}
+
+          {Boolean(passwordSuccess) && (
+            <Text accessibilityRole="status" style={styles.success}>
+              {passwordSuccess}
+            </Text>
+          )}
+
+          <AppButton
+            label="Save New Password"
+            onPress={saveNewPassword}
+            loading={isSubmitting && !showDeletion}
+          />
         </View>
 
-        <View style = {styles.logoutSection} >
-          <Text style = {styles.sectionTitle} >Log Out</Text>
-          <Text style = {styles.sectionDescription} >
+        <View style={styles.logoutSection}>
+          <Text style={styles.sectionTitle}>Log Out</Text>
+          <Text style={styles.sectionDescription}>
             You can sign back in to your recipe collection later.
           </Text>
           <AppButton
-            label = "Log Out"
-            variant = "danger"
-            onPress = {() => setShowLogoutConfirmation(true)} />
+            disabled={isSubmitting}
+            label="Log Out"
+            variant="danger"
+            onPress={setShowLogoutConfirmation.bind(null, true)}
+          />
+        </View>
+        <View style={styles.deleteSection}>
+          <Text style={[styles.sectionTitle, styles.danger]}>
+            Delete Account
+          </Text>
+          <Text style={styles.sectionDescription}>
+            Permanently delete your account and all your recipes.
+          </Text>
+          <AppButton
+            label="Delete Account"
+            variant="danger"
+            disabled={isSubmitting || isSavingTheme}
+            onPress={setShowDeletion.bind(null, true)}
+          />
         </View>
       </AppScreen>
-      <BottomNavigation  />
+
+      <BottomNavigation />
+
       <ConfirmDialog
-        visible = {showLogoutConfirmation}
-        title = "Log out of Recipedia?"
-        message = {
-          "You will return to the sign-in screen. Your recipes will stay saved on this device."
-        }
-        confirmLabel = "Log Out"
-        onCancel = {() => setShowLogoutConfirmation(false)}
-        onConfirm = {confirmLogout} />
+        visible={showLogoutConfirmation}
+        title="Log out of Recipedia?"
+        message="You will return to the sign-in screen. Your recipes will stay saved in your account."
+        confirmLabel="Log Out"
+        onCancel={setShowLogoutConfirmation.bind(null, false)}
+        onConfirm={confirmLogout}
+      />
+      <ConfirmDialog
+        visible={showDeletion}
+        title="Delete your account?"
+        message="All your recipes will be permanently deleted. This cannot be undone."
+        confirmLabel="Delete"
+        busy={isSubmitting}
+        onCancel={cancelDeletion}
+        onConfirm={confirmDeletion}
+      >
+        <AppTextInput
+          label="Confirm current password"
+          value={deletionPassword}
+          onChangeText={setDeletionPassword}
+          secureTextEntry
+          autoCapitalize="none"
+          autoCorrect={false}
+          autoComplete="current-password"
+          editable={!isSubmitting}
+          error={deletionError}
+        />
+      </ConfirmDialog>
     </>
   );
 }
 
-export default ProfileScreen;
-
-const createStyles = (colors) =>
-  StyleSheet.create({
+function createStyles(colors) {
+  return StyleSheet.create({
     heading: {
       color: colors.greenDark,
       fontSize: 29,
@@ -451,6 +493,13 @@ const createStyles = (colors) =>
       backgroundColor: colors.green,
     },
 
+    danger: { color: colors.terracottaDark },
+    deleteSection: {
+      padding: spacing.md,
+      borderTopWidth: 1,
+      borderTopColor: colors.border,
+      marginBottom: spacing.lg,
+    },
     logoutSection: {
       padding: spacing.md,
       marginBottom: spacing.lg,
@@ -470,3 +519,6 @@ const createStyles = (colors) =>
       marginBottom: spacing.sm,
     },
   });
+}
+
+export default ProfileScreen;

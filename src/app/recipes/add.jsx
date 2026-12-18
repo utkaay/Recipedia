@@ -14,52 +14,48 @@ export function AddRecipeScreen() {
   async function saveRecipe(draft) {
     const savedRecipe = await addRecipe(draft);
     router.replace({
-      pathname: "/recipes/[recipeId]",
-      params: { recipeId: savedRecipe.id },
+      pathname: "/recipes/details",
+      params: { id: savedRecipe.id },
     });
-  }
-
-  function cancelAdd() {
-    router.replace("/recipes");
   }
 
   function goToRecipes() {
     router.replace("/recipes");
   }
 
-  let loadErrorMessage;
-  if (error !== undefined && error !== null) {
-    loadErrorMessage = error;
-  }
+  function renderContent() {
+    if (status === "loading") {
+      return <FeedbackState title="Preparing your recipe form" loading />;
+    }
 
-  let formContent;
-  if (status === "loading") {
-    formContent = <FeedbackState title = "Preparing your recipe form" loading />;
-  } else if (status === "error") {
-    formContent = (
-      <FeedbackState
-        title = "Recipes could not be loaded"
-        message = {loadErrorMessage}
-        actionLabel = "Retry"
-        onAction = {retryLoad} />
-    );
-  } else {
-    formContent = (
+    if (status === "error") {
+      return (
+        <FeedbackState
+          title="Recipes could not be loaded"
+          message={error}
+          actionLabel="Retry"
+          onAction={retryLoad}
+        />
+      );
+    }
+
+    return (
       <RecipeForm
-        mode = "add"
-        saving = {isSaving}
-        onCancel = {cancelAdd}
-        onSubmit = {saveRecipe} />
+        mode="add"
+        saving={isSaving}
+        onCancel={goToRecipes}
+        onSubmit={saveRecipe}
+      />
     );
   }
 
   return (
     <>
-      <AppScreen bottomSpace >
-        <AppTopBar showBack onBack = {goToRecipes} />
-        {formContent}
+      <AppScreen bottomSpace>
+        <AppTopBar showBack onBack={goToRecipes} />
+        {renderContent()}
       </AppScreen>
-      <BottomNavigation  />
+      <BottomNavigation />
     </>
   );
 }

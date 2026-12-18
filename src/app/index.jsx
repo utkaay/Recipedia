@@ -15,32 +15,37 @@ export function WelcomeScreen() {
     router.replace("/login");
   }
 
-  return (
-    <AppScreen centered >
-      <View style = {styles.content} >
-        <Text style = {styles.brand} >Recipedia</Text>
-        <View style = {styles.accent} />
-        <Text style = {styles.tagline} >
-          Your recipes.{"\n"}Beautifully{"\n"}organized.
-        </Text>
-        <Image
-          accessibilityLabel = "A basket of fresh vegetables, herbs, and lemon"
-          source = {require("../../assets/images/produce-basket.png")}
-          resizeMode = "contain"
-          style = {styles.illustration} />
-        <AppButton
-          label = "Get Started"
-          onPress = {getStarted}
-          style = {styles.button} />
-      </View>
-    </AppScreen>
-  );
-}
+return (
+  <AppScreen centered>
+    <View style={styles.content}>
+      <Text style={styles.brand}>Recipedia</Text>
+      <View style={styles.accent} />
 
+      <View style={styles.taglineContainer}>
+        <Text style={styles.tagline}>Your recipes.</Text>
+        <Text style={styles.tagline}>Beautifully & organized.</Text>
+      </View>
+
+      <Image
+        accessibilityLabel="A basket of fresh vegetables, herbs, and lemon"
+        source={require('../../assets/images/produce-basket.png')}
+        resizeMode="contain"
+        style={styles.illustration}
+      />
+
+      <AppButton
+        label="Get Started"
+        onPress={getStarted}
+        style={styles.button}
+      />
+    </View>
+  </AppScreen>
+);
+}
 export default WelcomeScreen;
 
-const createStyles = (colors) =>
-  StyleSheet.create({
+function createStyles(colors) {
+  return StyleSheet.create({
     content: {
       width: "100%",
       alignItems: "center",
@@ -63,8 +68,12 @@ const createStyles = (colors) =>
       marginTop: spacing.sm,
     },
 
-    tagline: {
+    taglineContainer: {
       marginTop: spacing.lg,
+      alignItems: "center",
+    },
+
+    tagline: {
       color: colors.greenDark,
       fontSize: 25,
       lineHeight: 30,
@@ -75,8 +84,7 @@ const createStyles = (colors) =>
     illustration: {
       width: "100%",
       height: 250,
-      marginTop: spacing.md,
-      marginBottom: spacing.md,
+      marginVertical: spacing.md,
     },
 
     button: {
@@ -85,3 +93,4 @@ const createStyles = (colors) =>
       borderRadius: 28,
     },
   });
+}

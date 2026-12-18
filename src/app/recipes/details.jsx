@@ -8,6 +8,7 @@ import { AppTopBar } from "../../components/AppTopBar";
 import { BottomNavigation } from "../../components/BottomNavigation";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { FeedbackState } from "../../components/FeedbackState";
+import { RecipeForm } from "../../components/RecipeForm";
 import { useRecipes } from "../../context/RecipeContext";
 import { useTheme } from "../../theme/ThemeContext";
 import { corners, spacing } from "../../theme/tokens";
@@ -17,17 +18,31 @@ export function RecipeDetailsScreen() {
   const styles = createStyles(colors);
   const router = useRouter();
   const params = useLocalSearchParams();
-  let recipeId = params.recipeId;
-  if (Array.isArray(recipeId)) {
-    recipeId = recipeId[0];
+  let id = params.id;
+  if (Array.isArray(id)) {
+    id = id[0];
   }
-  const { recipes, status, error, retryLoad, deleteRecipe, isSaving } =
-    useRecipes();
+  const {
+    recipes,
+    status,
+    error,
+    retryLoad,
+    updateRecipe,
+    deleteRecipe,
+    isSaving,
+  } = useRecipes();
+  const [editing, setEditing] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleteError, setDeleteError] = useState("");
-  const recipe = recipes.find((item) => item.id === recipeId);
+  const recipe = recipes.find(function (item) {
+    return item.id === id;
+  });
 
-  function goToRecipes() {
+  function goBack() {
+    if (editing && recipe) {
+      cancelEdit();
+      return;
+    }
     if (router.canGoBack()) {
       router.back();
     } else {
@@ -36,11 +51,16 @@ export function RecipeDetailsScreen() {
   }
 
   function editRecipe() {
-    if (!recipe) return;
-    router.push({
-      pathname: "/recipes/[recipeId]/edit",
-      params: { recipeId: recipe.id },
-    });
+    setEditing(true);
+  }
+
+  function cancelEdit() {
+    if (!isSaving) setEditing(false);
+  }
+
+  async function saveChanges(draft) {
+    await updateRecipe(id, draft);
+    setEditing(false);
   }
 
   function showDeleteConfirmation() {
@@ -55,10 +75,10 @@ export function RecipeDetailsScreen() {
   }
 
   async function confirmRemoval() {
-    if (!recipeId || isSaving) return;
+    if (!id || isSaving) return;
     setDeleteError("");
     try {
-      await deleteRecipe(recipeId);
+      await deleteRecipe(id);
       setConfirmDelete(false);
       router.replace("/recipes");
     } catch (deleteFailure) {
@@ -70,26 +90,45 @@ export function RecipeDetailsScreen() {
     }
   }
 
-  function getScreenContent() {
+  function backToRecipes() {
+    router.replace("/recipes");
+  }
+
+  function renderContent() {
     if (status === "loading") {
-      return <FeedbackState title = "Loading recipe" loading />;
+      return <FeedbackState title="Loading recipe" loading />;
     }
     if (status === "error") {
       return (
         <FeedbackState
-          title = "Recipes could not be loaded"
-          message = {error}
-          actionLabel = "Retry"
-          onAction = {retryLoad} />
+          title="Recipes could not be loaded"
+          message={error}
+          actionLabel="Retry"
+          onAction={retryLoad}
+        />
       );
     }
     if (!recipe) {
       return (
         <FeedbackState
-          title = "Recipe not found"
-          message = "It may have been deleted or is no longer in this account's collection."
-          actionLabel = "Back to Recipes"
-          onAction = {() => router.replace("/recipes")} />
+          title="Recipe not found"
+          message="It may have been deleted or is no longer in this account's collection."
+          actionLabel="Back to Recipes"
+          onAction={backToRecipes}
+        />
+      );
+    }
+    if (editing) {
+      return (
+        <RecipeForm
+          mode="edit"
+          initialRecipe={recipe}
+          saving={isSaving}
+          onCancel={cancelEdit}
+          onSubmit={saveChanges}
+          onDelete={showDeleteConfirmation}
+          deleting={confirmDelete && isSaving}
+        />
       );
     }
     return getRecipeDetails(recipe);
@@ -98,63 +137,82 @@ export function RecipeDetailsScreen() {
   function getRecipeDetails(currentRecipe) {
     return (
       <>
-        <View style = {styles.titleBlock} >
-          <View style = {styles.recipeHeading} >
-            <Text style = {styles.title} >{currentRecipe.name}</Text>
-            <View style = {styles.metaRow} >
-              <Text style = {styles.category} >{currentRecipe.category}</Text>
-              <View style = {styles.separator} />
-              <Text style = {styles.time} >
+        <View style={styles.titleBlock}>
+          <View style={styles.recipeHeading}>
+            <Text style={styles.title}>{currentRecipe.name}</Text>
+            <View style={styles.metaRow}>
+              <Text style={styles.category}>{currentRecipe.category}</Text>
+              <View style={styles.separator} />
+              <Text style={styles.time}>
                 {currentRecipe.preparationTime} min
               </Text>
             </View>
           </View>
+          {Boolean(!currentRecipe.imageBase64) && (
+            <Image
+              accessibilityLabel="A lemon with fresh herbs"
+              source={require("../../../assets/images/lemon-herbs.png")}
+              resizeMode="contain"
+              style={styles.lemon}
+            />
+          )}
+        </View>
+        {Boolean(currentRecipe.imageBase64) && (
           <Image
-            accessibilityLabel = "A lemon with fresh herbs"
-            source = {require("../../../assets/images/lemon-herbs.png")}
-            resizeMode = "contain"
-            style = {styles.lemon} />
-        </View>
+            accessibilityLabel={currentRecipe.name + " photo"}
+            source={{
+              uri: "data:image/jpeg;base64," + currentRecipe.imageBase64,
+            }}
+            resizeMode="contain"
+            style={styles.photo}
+          />
+        )}
 
-        <View style = {styles.section} >
-          <Text style = {styles.sectionTitle} >
-            Ingredients
-            </Text>
-          {currentRecipe.ingredients.map((ingredient, index) => (
-            <View
-              key = {`${currentRecipe.id}-ingredient-${index}`}
-              style = {styles.listItem} >
-              <View style = {styles.bullet} />
-              <Text style = {styles.bodyText} >{ingredient}</Text>
-            </View>
-          ))}
-        </View>
-
-        <View style = {styles.section} >
-          <Text style = {styles.sectionTitle} >Instructions</Text>
-          {currentRecipe.instructions.map((instruction, index) => (
-            <View
-              key = {`${currentRecipe.id}-step-${index}`}
-              style = {styles.stepRow} >
-              <View style = {styles.stepNumber} >
-                <Text style = {styles.stepNumberText} >{index + 1}</Text>
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Ingredients</Text>
+          {currentRecipe.ingredients.map(function (ingredient, index) {
+            return (
+              <View
+                key={`${currentRecipe.id}-ingredient-${index}`}
+                style={styles.listItem}
+              >
+                <View style={styles.bullet} />
+                <Text style={styles.bodyText}>{ingredient}</Text>
               </View>
-              <Text style = {styles.bodyText} >{instruction}</Text>
-            </View>
-          ))}
+            );
+          })}
         </View>
 
-        <View style = {styles.actions} >
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Instructions</Text>
+          {currentRecipe.instructions.map(function (instruction, index) {
+            return (
+              <View
+                key={`${currentRecipe.id}-step-${index}`}
+                style={styles.stepRow}
+              >
+                <View style={styles.stepNumber}>
+                  <Text style={styles.stepNumberText}>{index + 1}</Text>
+                </View>
+                <Text style={styles.bodyText}>{instruction}</Text>
+              </View>
+            );
+          })}
+        </View>
+
+        <View style={styles.actions}>
           <AppButton
-            label = "Edit"
-            variant = "outline"
-            onPress = {editRecipe}
-            style = {styles.action} />
+            label="Edit"
+            variant="outline"
+            onPress={editRecipe}
+            style={styles.action}
+          />
           <AppButton
-            label = "Delete"
-            variant = "danger"
-            onPress = {showDeleteConfirmation}
-            style = {styles.action} />
+            label="Delete"
+            variant="danger"
+            onPress={showDeleteConfirmation}
+            style={styles.action}
+          />
         </View>
       </>
     );
@@ -162,29 +220,28 @@ export function RecipeDetailsScreen() {
 
   return (
     <>
-      <AppScreen bottomSpace >
-        <AppTopBar showBack onBack = {goToRecipes} />
-        {getScreenContent()}
+      <AppScreen key={String(editing)} bottomSpace>
+        <AppTopBar showBack onBack={goBack} />
+        {renderContent()}
       </AppScreen>
-      <BottomNavigation  />
+      <BottomNavigation />
       <ConfirmDialog
-        visible = {confirmDelete}
-        title = "Delete this recipe?"
-        message = {
+        visible={confirmDelete}
+        title="Delete this recipe?"
+        message={
           deleteError || "This recipe will be removed from your collection."
         }
-        confirmLabel = "Delete"
-        busy = {isSaving}
-        onCancel = {cancelDelete}
-        onConfirm = {confirmRemoval} />
+        confirmLabel="Delete"
+        busy={isSaving}
+        onCancel={cancelDelete}
+        onConfirm={confirmRemoval}
+      />
     </>
   );
 }
 
-export default RecipeDetailsScreen;
-
-const createStyles = (colors) =>
-  StyleSheet.create({
+function createStyles(colors) {
+  return StyleSheet.create({
     titleBlock: {
       minHeight: 118,
       flexDirection: "row",
@@ -226,6 +283,14 @@ const createStyles = (colors) =>
     time: {
       color: colors.ink,
       fontSize: 14,
+    },
+
+    photo: {
+      width: "100%",
+      height: 240,
+      borderRadius: corners.md,
+      backgroundColor: colors.surfaceGreen,
+      marginBottom: spacing.md,
     },
 
     lemon: {
@@ -305,3 +370,6 @@ const createStyles = (colors) =>
       borderRadius: corners.pill,
     },
   });
+}
+
+export default RecipeDetailsScreen;
