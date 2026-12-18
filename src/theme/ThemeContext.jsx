@@ -22,43 +22,46 @@ export function ThemeProvider({ children }) {
     activePalette = selectedPalette;
   }
 
-  useEffect(() => {
-    let isCurrentLoad = true;
+  useEffect(
+    function () {
+      let isCurrentLoad = true;
 
-    async function loadPalette() {
-      try {
-        const storedPalette = await AsyncStorage.getItem(
-          `${THEME_STORAGE_PREFIX}${accountId}`,
-        );
-        const isValidPalette = Boolean(
-          storedPalette &&
-            Object.prototype.hasOwnProperty.call(palettes, storedPalette),
-        );
+      async function loadPalette() {
+        try {
+          const storedPalette = await AsyncStorage.getItem(
+            `${THEME_STORAGE_PREFIX}${accountId}`
+          );
+          const isValidPalette = Boolean(
+            storedPalette &&
+              Object.prototype.hasOwnProperty.call(palettes, storedPalette)
+          );
 
-        if (isCurrentLoad) {
-          let paletteToUse = defaultPalette;
-          if (isValidPalette) {
-            paletteToUse = storedPalette;
+          if (isCurrentLoad) {
+            let paletteToUse = defaultPalette;
+            if (isValidPalette) {
+              paletteToUse = storedPalette;
+            }
+            setSelectedPalette(paletteToUse);
           }
-          setSelectedPalette(paletteToUse);
-        }
-      } catch {
-        if (isCurrentLoad) {
-          setSelectedPalette(defaultPalette);
-        }
-      } finally {
-        if (isCurrentLoad) {
-          setHydratedAccountId(accountId);
+        } catch {
+          if (isCurrentLoad) {
+            setSelectedPalette(defaultPalette);
+          }
+        } finally {
+          if (isCurrentLoad) {
+            setHydratedAccountId(accountId);
+          }
         }
       }
-    }
 
-    loadPalette();
+      loadPalette();
 
-    return () => {
-      isCurrentLoad = false;
-    };
-  }, [accountId]);
+      return function () {
+        isCurrentLoad = false;
+      };
+    },
+    [accountId]
+  );
 
   async function selectPalette(paletteId) {
     if (!isReady) {
@@ -70,20 +73,21 @@ export function ThemeProvider({ children }) {
 
     await AsyncStorage.setItem(
       `${THEME_STORAGE_PREFIX}${accountId}`,
-      paletteId,
+      paletteId
     );
     setSelectedPalette(paletteId);
   }
 
   return (
     <ThemeContext.Provider
-      value = {{
+      value={{
         selectedPalette: activePalette,
         palettes,
         colors: palettes[activePalette].colors,
         selectPalette,
         isReady,
-      }} >
+      }}
+    >
       {children}
     </ThemeContext.Provider>
   );

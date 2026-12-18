@@ -3,7 +3,7 @@ import { usePathname, useRouter } from "expo-router";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { spacing } from "../theme/tokens";
+import { corners, spacing } from "../theme/tokens";
 import { useTheme } from "../theme/ThemeContext";
 
 const navigationItems = [
@@ -50,6 +50,7 @@ export function BottomNavigation() {
   }
 
   function navigateTo(route) {
+    if (pathname === route) return;
     router.replace(route);
   }
 
@@ -57,9 +58,11 @@ export function BottomNavigation() {
     <View style={[styles.bar, { paddingBottom: Math.max(bottom, spacing.sm) }]}>
       {navigationItems.map(function (item) {
         const selected = isNavigationItemSelected(item);
+        let icon = item.icon;
         let iconColor = colors.green;
         if (selected) {
-          iconColor = colors.greenDark;
+          icon = item.icon.replace("-outline", "");
+          iconColor = colors.white;
         }
         return (
           <Pressable
@@ -68,9 +71,9 @@ export function BottomNavigation() {
             accessibilityLabel={item.label}
             accessibilityState={{ selected }}
             onPress={navigateTo.bind(null, item.route)}
-            style={styles.item}
+            style={[styles.item, selected && styles.selectedItem]}
           >
-            <Ionicons name={item.icon} size={23} color={iconColor} />
+            <Ionicons name={icon} size={23} color={iconColor} />
             <Text style={[styles.label, selected && styles.selectedLabel]}>
               {item.label}
             </Text>
@@ -93,17 +96,26 @@ function createStyles(colors) {
       flexDirection: "row",
       alignItems: "center",
       justifyContent: "space-around",
-      paddingTop: spacing.xs,
+      paddingTop: spacing.sm,
+      paddingHorizontal: spacing.sm,
+      gap: spacing.xs,
       borderTopWidth: StyleSheet.hairlineWidth,
       borderTopColor: colors.border,
     },
 
     item: {
+      flex: 1,
+      maxWidth: 112,
+      borderRadius: corners.md,
       alignItems: "center",
       justifyContent: "center",
       minHeight: 48,
       minWidth: 62,
       gap: 1,
+    },
+
+    selectedItem: {
+      backgroundColor: colors.greenDark,
     },
 
     label: {
@@ -113,6 +125,7 @@ function createStyles(colors) {
     },
 
     selectedLabel: {
+      color: colors.white,
       fontWeight: "800",
     },
   });
