@@ -3,6 +3,7 @@ import { StyleSheet, Text, View } from "react-native";
 
 import { AppButton } from "./AppButton";
 import { AppTextInput } from "./AppTextInput";
+import { RecipePhotoField } from "./RecipePhotoField";
 import { CategoryPicker } from "./CategorySelector";
 import { recipeFormSchema } from "../schemas/recipeSchema";
 import { useTheme } from "../theme/ThemeContext";
@@ -13,6 +14,7 @@ function toFormInput(recipe) {
     return {
       name: "",
       category: "",
+      imageBase64: null,
       preparationTime: "",
       ingredients: "",
       instructions: "",
@@ -21,6 +23,7 @@ function toFormInput(recipe) {
   return {
     name: recipe.name,
     category: recipe.category,
+    imageBase64: recipe.imageBase64 || null,
     preparationTime: String(recipe.preparationTime),
     ingredients: recipe.ingredients.join("\n"),
     instructions: recipe.instructions.join("\n"),
@@ -38,7 +41,10 @@ export function RecipeForm({
 }) {
   const { colors } = useTheme();
   const styles = createStyles(colors);
-  const [values, setValues] = useState(() => toFormInput(initialRecipe));
+  const [values, setValues] = useState(function () {
+    return toFormInput(initialRecipe);
+  });
+  const [preparingPhoto, setPreparingPhoto] = useState(false);
   const [errors, setErrors] = useState({});
   const [submitError, setSubmitError] = useState("");
   const isAddMode = mode === "add";
@@ -52,39 +58,23 @@ export function RecipeForm({
   }
 
   function updateValue(field, value) {
-    setValues((current) => ({
-      ...current,
-      [field]: value,
-    }));
-    setErrors((current) => ({
-      ...current,
-      [field]: undefined,
-    }));
+    setValues(function (current) {
+      return {
+        ...current,
+        [field]: value,
+      };
+    });
+    setErrors(function (current) {
+      return {
+        ...current,
+        [field]: undefined,
+      };
+    });
     setSubmitError("");
   }
 
-  function updateName(value) {
-    updateValue("name", value);
-  }
-
-  function updateCategory(category) {
-    updateValue("category", category);
-  }
-
-  function updatePreparationTime(value) {
-    updateValue("preparationTime", value);
-  }
-
-  function updateIngredients(value) {
-    updateValue("ingredients", value);
-  }
-
-  function updateInstructions(value) {
-    updateValue("instructions", value);
-  }
-
   async function submitRecipe() {
-    if (saving || deleting) return;
+    if (saving || deleting || preparingPhoto) return;
     setSubmitError("");
     const result = recipeFormSchema.safeParse(values);
     if (!result.success) {
@@ -98,7 +88,11 @@ export function RecipeForm({
     }
     setErrors({});
     try {
-      await onSubmit(result.data);
+      const draft = result.data;
+      if (initialRecipe && draft.imageBase64 === initialRecipe.imageBase64) {
+        delete draft.imageBase64;
+      }
+      await onSubmit(draft);
     } catch (error) {
       let message = "The recipe could not be saved. Try again.";
       if (error instanceof Error) {
@@ -108,98 +102,105 @@ export function RecipeForm({
     }
   }
 
-  let submitErrorMessage;
-  if (submitError) {
-    submitErrorMessage = (
-      <Text accessibilityRole = "alert" style = {styles.submitError} >
-        {submitError}
-      </Text>
-    );
-  }
-
-  let deleteButton;
-  if (onDelete) {
-    deleteButton = (
-      <AppButton
-        label = "Delete Recipe"
-        onPress = {onDelete}
-        variant = "danger"
-        disabled = {saving}
-        loading = {deleting}
-        style = {styles.deleteButton} />
-    );
-  }
-
   return (
     <View>
-      <Text style = {styles.heading} >{heading}</Text>
-      <Text style = {styles.subtitle} >{subtitle}</Text>
+      <Text style={styles.heading}>{heading}</Text>
+      <Text style={styles.subtitle}>{subtitle}</Text>
 
       <AppTextInput
-        label = "Name"
-        placeholder = "e.g., Vegetable Pasta"
-        value = {values.name}
-        onChangeText = {updateName}
-        error = {errors.name}
-        returnKeyType = "next"
-        maxLength = {100} />
+        label="Name"
+        placeholder="e.g., Vegetable Pasta"
+        value={values.name}
+        onChangeText={updateValue.bind(null, "name")}
+        error={errors.name}
+        returnKeyType="next"
+        maxLength={100}
+      />
 
       <CategoryPicker
-        selected = {values.category}
-        onSelect = {updateCategory}
-        error = {errors.category} />
+        selected={values.category}
+        onSelect={updateValue.bind(null, "category")}
+        error={errors.category}
+      />
+
+      <RecipePhotoField
+        value={values.imageBase64}
+        onChange={updateValue.bind(null, "imageBase64")}
+        busy={preparingPhoto}
+        setBusy={setPreparingPhoto}
+        disabled={saving || deleting}
+      />
 
       <AppTextInput
-        label = "Preparation Time (minutes)"
-        placeholder = "e.g., 25"
-        value = {values.preparationTime}
-        onChangeText = {updatePreparationTime}
-        error = {errors.preparationTime}
-        keyboardType = "number-pad"
-        returnKeyType = "next"
-        maxLength = {5} />
+        label="Preparation Time (minutes)"
+        placeholder="e.g., 25"
+        value={values.preparationTime}
+        onChangeText={updateValue.bind(null, "preparationTime")}
+        error={errors.preparationTime}
+        keyboardType="number-pad"
+        returnKeyType="next"
+        maxLength={5}
+      />
 
       <AppTextInput
-        label = "Ingredients"
-        placeholder = "Enter ingredients, one per line"
-        value = {values.ingredients}
-        onChangeText = {updateIngredients}
-        error = {errors.ingredients}
+        label="Ingredients"
+        placeholder="Enter ingredients, one per line"
+        value={values.ingredients}
+        onChangeText={updateValue.bind(null, "ingredients")}
+        error={errors.ingredients}
         multiline
-        textAlignVertical = "top" />
+        textAlignVertical="top"
+      />
 
       <AppTextInput
-        label = "Instructions"
-        placeholder = "Enter step-by-step instructions, one per line"
-        value = {values.instructions}
-        onChangeText = {updateInstructions}
-        error = {errors.instructions}
+        label="Instructions"
+        placeholder="Enter step-by-step instructions, one per line"
+        value={values.instructions}
+        onChangeText={updateValue.bind(null, "instructions")}
+        error={errors.instructions}
         multiline
-        textAlignVertical = "top" />
+        textAlignVertical="top"
+      />
 
-      {submitErrorMessage}
+      {Boolean(submitError) && (
+        <Text accessibilityRole="alert" style={styles.submitError}>
+          {submitError}
+        </Text>
+      )}
 
-      <View style = {styles.actions} >
+      <View style={styles.actions}>
         <AppButton
-          label = "Cancel"
-          onPress = {onCancel}
-          variant = "outline"
-          style = {styles.action} />
+          label="Cancel"
+          onPress={onCancel}
+          disabled={saving || deleting || preparingPhoto}
+          variant="outline"
+          style={styles.action}
+        />
         <AppButton
-          label = {submitLabel}
-          onPress = {submitRecipe}
-          loading = {saving}
-          disabled = {deleting}
-          style = {styles.action} />
+          label={submitLabel}
+          onPress={submitRecipe}
+          loading={saving}
+          disabled={deleting || preparingPhoto}
+          style={styles.action}
+        />
       </View>
 
-      {deleteButton}
+      {Boolean(onDelete) && (
+        <AppButton
+          label="Delete Recipe"
+          onPress={onDelete}
+          variant="danger"
+          disabled={saving || preparingPhoto}
+          loading={deleting}
+          style={styles.deleteButton}
+        />
+      )}
     </View>
   );
 }
 
-const createStyles = (colors) =>
-  StyleSheet.create({
+function createStyles(colors) {
+  return StyleSheet.create({
     heading: {
       color: colors.greenDark,
       fontSize: 27,
@@ -235,3 +236,4 @@ const createStyles = (colors) =>
       marginBottom: spacing.md,
     },
   });
+}

@@ -1,10 +1,19 @@
-import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
+import {
+  KeyboardAvoidingView,
+  Platform,
+  Modal,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
 
 import { corners, spacing } from "../theme/tokens";
 import { useTheme } from "../theme/ThemeContext";
 import { AppButton } from "./AppButton";
 
 export function ConfirmDialog({
+  children,
   visible,
   title,
   message,
@@ -13,45 +22,57 @@ export function ConfirmDialog({
   onCancel,
   onConfirm,
 }) {
+  let behavior = "height";
+  if (Platform.OS === "ios") behavior = "padding";
   const { colors } = useTheme();
   const styles = createStyles(colors);
 
   return (
     <Modal
       transparent
-      animationType = "fade"
-      visible = {visible}
-      onRequestClose = {onCancel} >
-      <View style = {styles.overlay} >
+      animationType="fade"
+      visible={visible}
+      onRequestClose={onCancel}
+    >
+      <KeyboardAvoidingView
+        enabled={Boolean(children)}
+        behavior={behavior}
+        style={styles.overlay}
+      >
         <Pressable
-          accessibilityRole = "button"
-          accessibilityLabel = "Close confirmation"
-          onPress = {onCancel}
-          style = {StyleSheet.absoluteFill} />
-        <View accessibilityViewIsModal style = {styles.dialog} >
-          <Text style = {styles.title} >{title}</Text>
-          <Text style = {styles.message} >{message}</Text>
-          <View style = {styles.actions} >
+          accessibilityRole="button"
+          accessibilityLabel="Close confirmation"
+          onPress={onCancel}
+          style={StyleSheet.absoluteFill}
+        />
+        <View accessibilityViewIsModal style={styles.dialog}>
+          <Text style={styles.title}>{title}</Text>
+          <Text style={styles.message}>{message}</Text>
+          {children}
+          <View style={styles.actions}>
             <AppButton
-              label = "Cancel"
-              onPress = {onCancel}
-              variant = "outline"
-              style = {styles.action} />
+              label="Cancel"
+              onPress={onCancel}
+              disabled={busy}
+              variant="outline"
+              style={styles.action}
+            />
             <AppButton
-              label = {confirmLabel}
-              onPress = {onConfirm}
-              variant = "danger"
-              loading = {busy}
-              style = {styles.action} />
+              label={confirmLabel}
+              onPress={onConfirm}
+              variant="danger"
+              loading={busy}
+              style={styles.action}
+            />
           </View>
         </View>
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }
 
-const createStyles = (colors) =>
-  StyleSheet.create({
+function createStyles(colors) {
+  return StyleSheet.create({
     overlay: {
       flex: 1,
       backgroundColor: "rgba(25, 35, 20, 0.45)",
@@ -87,3 +108,4 @@ const createStyles = (colors) =>
       flex: 1,
     },
   });
+}

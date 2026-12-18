@@ -31,32 +31,28 @@ export function AppTextInput({
     inputAccessibilityHint = `Error: ${error}`;
   }
 
-  let errorMessage;
-  if (error) {
-    errorMessage = (
-      <Text accessibilityRole = "alert" style = {styles.error} >
-        {error}
-      </Text>
-    );
-  }
-
   return (
-    <View style = {styles.field} >
-      <Text style = {styles.label} >{label}</Text>
+    <View style={styles.field}>
+      <Text style={styles.label}>{label}</Text>
       <TextInput
-        accessibilityLabel = {inputAccessibilityLabel}
-        accessibilityHint = {inputAccessibilityHint}
-        placeholderTextColor = {colors.muted}
-        selectionColor = {colors.green}
-        style = {inputStyles}
-        {...inputProps} />
-      {errorMessage}
+        accessibilityLabel={inputAccessibilityLabel}
+        accessibilityHint={inputAccessibilityHint}
+        placeholderTextColor={colors.muted}
+        selectionColor={colors.green}
+        style={inputStyles}
+        {...inputProps}
+      />
+      {Boolean(error) && (
+        <Text accessibilityRole="alert" style={styles.error}>
+          {error}
+        </Text>
+      )}
     </View>
   );
 }
 
-const createStyles = (colors) =>
-  StyleSheet.create({
+function createStyles(colors) {
+  return StyleSheet.create({
     field: {
       marginBottom: spacing.md,
     },
@@ -95,3 +91,4 @@ const createStyles = (colors) =>
       marginTop: spacing.xs,
     },
   });
+}

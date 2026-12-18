@@ -15,51 +15,48 @@ export function AppButton({
   const { colors } = useTheme();
   const styles = createStyles(colors);
   const isDisabled = disabled || loading;
-  let buttonAccessibilityLabel = accessibilityLabel;
-  if (
-    buttonAccessibilityLabel === undefined ||
-    buttonAccessibilityLabel === null
-  ) {
-    buttonAccessibilityLabel = label;
-  }
 
-  let buttonContent;
-  if (loading) {
+  function renderContent() {
+    if (!loading) {
+      return (
+        <Text style={[styles.label, styles[variant + "Label"]]}>{label}</Text>
+      );
+    }
+
     let spinnerColor = colors.white;
     if (variant === "outline" || variant === "text") {
       spinnerColor = colors.green;
     }
-    buttonContent = <ActivityIndicator color = {spinnerColor} />;
-  } else {
-    buttonContent = (
-      <Text style = {[styles.label, styles[`${variant}Label`]]} >{label}</Text>
-    );
+    return <ActivityIndicator color={spinnerColor} />;
   }
 
   return (
     <Pressable
-      accessibilityRole = "button"
-      accessibilityLabel = {buttonAccessibilityLabel}
-      accessibilityState = {{
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel || label}
+      accessibilityState={{
         disabled: isDisabled,
         busy: loading,
       }}
-      disabled = {isDisabled}
-      onPress = {onPress}
-      style = {({ pressed }) => [
-        styles.button,
-        styles[variant],
-        pressed && !isDisabled && styles.pressed,
-        isDisabled && styles.disabled,
-        style,
-      ]} >
-      {buttonContent}
+      disabled={isDisabled}
+      onPress={onPress}
+      style={function ({ pressed }) {
+        return [
+          styles.button,
+          styles[variant],
+          pressed && !isDisabled && styles.pressed,
+          isDisabled && styles.disabled,
+          style,
+        ];
+      }}
+    >
+      {renderContent()}
     </Pressable>
   );
 }
 
-const createStyles = (colors) =>
-  StyleSheet.create({
+function createStyles(colors) {
+  return StyleSheet.create({
     button: {
       minHeight: 48,
       paddingHorizontal: spacing.lg,
@@ -118,3 +115,4 @@ const createStyles = (colors) =>
       opacity: 0.55,
     },
   });
+}

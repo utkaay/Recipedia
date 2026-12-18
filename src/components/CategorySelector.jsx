@@ -19,12 +19,13 @@ export function CategorySelector({
 
   return (
     <View>
-      <Text style = {styles.label} >{label}</Text>
+      <Text style={styles.label}>{label}</Text>
       <ScrollView
         horizontal
-        showsHorizontalScrollIndicator = {false}
-        contentContainerStyle = {styles.row} >
-        {categories.map((category) => {
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={styles.row}
+      >
+        {categories.map(function (category) {
           const isSelected = category === selected;
           let accessibilityLabel = category;
           if (isSelected) {
@@ -32,14 +33,16 @@ export function CategorySelector({
           }
           return (
             <Pressable
-              key = {category}
-              accessibilityRole = "button"
-              accessibilityState = {{ selected: isSelected }}
-              accessibilityLabel = {accessibilityLabel}
-              onPress = {() => onSelect(category)}
-              style = {[styles.chip, isSelected && styles.chipSelected]} >
+              key={category}
+              accessibilityRole="button"
+              accessibilityState={{ selected: isSelected }}
+              accessibilityLabel={accessibilityLabel}
+              onPress={onSelect.bind(null, category)}
+              style={[styles.chip, isSelected && styles.chipSelected]}
+            >
               <Text
-                style = {[styles.chipText, isSelected && styles.chipTextSelected]} >
+                style={[styles.chipText, isSelected && styles.chipTextSelected]}
+              >
                 {category}
               </Text>
             </Pressable>
@@ -53,46 +56,44 @@ export function CategorySelector({
 export function CategoryPicker({ selected, onSelect, error }) {
   const { colors } = useTheme();
   const styles = createStyles(colors);
-  let errorMessage;
-  if (error) {
-    errorMessage = (
-      <Text accessibilityRole = "alert" style = {styles.error} >
-        {error}
-      </Text>
-    );
-  }
 
   return (
-    <View style = {styles.pickerGroup} >
-      <Text style = {styles.label} >Category</Text>
-      <View style = {styles.pickerRow} >
-        {RECIPE_CATEGORIES.map((category) => {
+    <View style={styles.pickerGroup}>
+      <Text style={styles.label}>Category</Text>
+      <View style={styles.pickerRow}>
+        {RECIPE_CATEGORIES.map(function (category) {
           const isSelected = category === selected;
           return (
             <Pressable
-              key = {category}
-              accessibilityRole = "button"
-              accessibilityState = {{ selected: isSelected }}
-              onPress = {() => onSelect(category)}
-              style = {[styles.picker, isSelected && styles.pickerSelected]} >
+              key={category}
+              accessibilityRole="button"
+              accessibilityState={{ selected: isSelected }}
+              onPress={onSelect.bind(null, category)}
+              style={[styles.picker, isSelected && styles.pickerSelected]}
+            >
               <Text
-                style = {[
+                style={[
                   styles.pickerText,
                   isSelected && styles.pickerTextSelected,
-                ]} >
+                ]}
+              >
                 {category}
               </Text>
             </Pressable>
           );
         })}
       </View>
-      {errorMessage}
+      {Boolean(error) && (
+        <Text accessibilityRole="alert" style={styles.error}>
+          {error}
+        </Text>
+      )}
     </View>
   );
 }
 
-const createStyles = (colors) =>
-  StyleSheet.create({
+function createStyles(colors) {
+  return StyleSheet.create({
     label: {
       color: colors.greenDark,
       fontWeight: "700",
@@ -171,3 +172,4 @@ const createStyles = (colors) =>
       marginTop: spacing.xs,
     },
   });
+}

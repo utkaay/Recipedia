@@ -17,29 +17,25 @@ export function AppTopBar({ showBack = false, onBack }) {
     router.back();
   }
 
-  let backButton;
-  if (showBack) {
-    backButton = (
-      <Pressable
-        accessibilityRole = "button"
-        accessibilityLabel = "Go back"
-        onPress = {goBack}
-        style = {styles.back} >
-        <Ionicons name = "chevron-back" size = {25} color = {colors.greenDark} />
-      </Pressable>
-    );
-  }
-
   return (
-    <View style = {styles.bar} >
-      {backButton}
-      <Text style = {styles.brand} >Recipedia</Text>
+    <View style={styles.bar}>
+      {Boolean(showBack) && (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Go back"
+          onPress={goBack}
+          style={styles.back}
+        >
+          <Ionicons name="chevron-back" size={25} color={colors.greenDark} />
+        </Pressable>
+      )}
+      <Text style={styles.brand}>Recipedia</Text>
     </View>
   );
 }
 
-const createStyles = (colors) =>
-  StyleSheet.create({
+function createStyles(colors) {
+  return StyleSheet.create({
     bar: {
       minHeight: 46,
       flexDirection: "row",
@@ -60,3 +56,4 @@ const createStyles = (colors) =>
       justifyContent: "center",
     },
   });
+}

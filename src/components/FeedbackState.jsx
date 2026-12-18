@@ -13,40 +13,23 @@ export function FeedbackState({
 }) {
   const { colors } = useTheme();
   const styles = createStyles(colors);
-  let loadingIndicator;
-  if (loading) {
-    loadingIndicator = (
-      <ActivityIndicator size = "large" color = {colors.green} />
-    );
-  }
-
-  let messageContent;
-  if (message) {
-    messageContent = <Text style = {styles.message} >{message}</Text>;
-  }
-
-  let actionButton;
-  if (actionLabel && onAction) {
-    actionButton = (
-      <AppButton
-        label = {actionLabel}
-        onPress = {onAction}
-        variant = "outline" />
-    );
-  }
 
   return (
-    <View style = {styles.container} >
-      {loadingIndicator}
-      <Text style = {styles.title} >{title}</Text>
-      {messageContent}
-      {actionButton}
+    <View style={styles.container}>
+      {Boolean(loading) && (
+        <ActivityIndicator size="large" color={colors.green} />
+      )}
+      <Text style={styles.title}>{title}</Text>
+      {Boolean(message) && <Text style={styles.message}>{message}</Text>}
+      {Boolean(actionLabel && onAction) && (
+        <AppButton label={actionLabel} onPress={onAction} variant="outline" />
+      )}
     </View>
   );
 }
 
-const createStyles = (colors) =>
-  StyleSheet.create({
+function createStyles(colors) {
+  return StyleSheet.create({
     container: {
       flex: 1,
       minHeight: 220,
@@ -70,3 +53,4 @@ const createStyles = (colors) =>
       maxWidth: 340,
     },
   });
+}

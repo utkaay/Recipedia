@@ -54,12 +54,8 @@ export function BottomNavigation() {
   }
 
   return (
-    <View
-      style = {[
-        styles.bar,
-        { paddingBottom: Math.max(bottom, spacing.sm) },
-      ]} >
-      {navigationItems.map((item) => {
+    <View style={[styles.bar, { paddingBottom: Math.max(bottom, spacing.sm) }]}>
+      {navigationItems.map(function (item) {
         const selected = isNavigationItemSelected(item);
         let iconColor = colors.green;
         if (selected) {
@@ -67,17 +63,15 @@ export function BottomNavigation() {
         }
         return (
           <Pressable
-            key = {item.label}
-            accessibilityRole = "button"
-            accessibilityLabel = {item.label}
-            accessibilityState = {{ selected }}
-            onPress = {() => navigateTo(item.route)}
-            style = {styles.item} >
-            <Ionicons
-              name = {item.icon}
-              size = {23}
-              color = {iconColor} />
-            <Text style = {[styles.label, selected && styles.selectedLabel]} >
+            key={item.label}
+            accessibilityRole="button"
+            accessibilityLabel={item.label}
+            accessibilityState={{ selected }}
+            onPress={navigateTo.bind(null, item.route)}
+            style={styles.item}
+          >
+            <Ionicons name={item.icon} size={23} color={iconColor} />
+            <Text style={[styles.label, selected && styles.selectedLabel]}>
               {item.label}
             </Text>
           </Pressable>
@@ -87,8 +81,8 @@ export function BottomNavigation() {
   );
 }
 
-const createStyles = (colors) =>
-  StyleSheet.create({
+function createStyles(colors) {
+  return StyleSheet.create({
     bar: {
       position: "absolute",
       left: 0,
@@ -122,3 +116,4 @@ const createStyles = (colors) =>
       fontWeight: "800",
     },
   });
+}
