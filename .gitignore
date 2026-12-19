@@ -16,6 +16,12 @@ expo-env.d.ts
 
 ProjectContext.docx
 /docs/
+/API-Endpoints.csv
+/API-Endpoints.png
+/Database-Relationships.png
+/Recipedia-Phase-2-Guide.pdf
+/Screen-Flow.png
+/Screenshots/
 
 .metro-health-check*
 
