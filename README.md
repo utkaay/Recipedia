@@ -117,4 +117,4 @@ Run `npm run lint` from the project folder. With a prepared test database, run `
 
 ## AI-use statement
 
-For Phase 1 of Recipedia, I used ChatGPT to assist with UI/UX design layout, image generation, and guidance on configuring the backend and troubleshooting most of the components section. All final designs, tweaks, and code were reviewed and implemented by me.
+For Phase 1 and Phase 2 of Recipedia, I used ChatGPT to assist with UI/UX design layout, image generation, and guidance on configuring the backend and troubleshooting most of the components section. All final designs, tweaks, and code were reviewed and implemented by me.
